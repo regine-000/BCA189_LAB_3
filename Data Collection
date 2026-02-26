@@ -1,0 +1,142 @@
+/*
+  ESP32 Multi-Module I2C System
+  ---------------------------------------
+  Modules Used:
+  - DS3231 Real-Time Clock (RTC)
+  - MPU6050 / MPU6500 (Detected at address 0x69)
+
+  Purpose:
+  - Demonstrate I2C communication with multiple devices
+  - Read time data from DS3231
+  - Read raw acceleration and gyro data from MPU sensor
+  - Print sensor values to Serial Monitor
+
+  I2C Pins (ESP32 Default Used Here):
+  - SDA = GPIO 21
+  - SCL = GPIO 22
+*/
+
+#include <Wire.h>      // Library for I2C communication
+#include <RTClib.h>    // Library for DS3231 Real-Time Clock
+
+// Create RTC object
+RTC_DS3231 rtc;
+
+// MPU I2C address (based on scanner detection)
+// 0x69 because AD0 is connected to 3.3V
+#define MPU_ADDR 0x69
+
+
+// ======================================================
+// SETUP FUNCTION
+// Runs once when ESP32 powers up or resets
+// ======================================================
+void setup() {
+
+  // Start serial communication
+  // Used to display output in Serial Monitor
+  Serial.begin(115200);
+
+  // Delay to allow Serial Monitor to initialize properly
+  delay(2000);
+
+  Serial.println("=================================");
+  Serial.println("   I2C MULTI-MODULE SYSTEM START ");
+  Serial.println("=================================");
+
+  // Initialize I2C communication
+  // GPIO21 = SDA
+  // GPIO22 = SCL
+  Wire.begin(21, 22);
+
+  // =========================
+  // Initialize DS3231 RTC
+  // =========================
+  if (!rtc.begin()) {
+    Serial.println("ERROR: DS3231 not found!");
+    // Stop program if RTC is not detected
+    while (1);
+  }
+
+  Serial.println("DS3231 initialized successfully");
+
+  // =========================
+  // Wake up MPU Sensor
+  // =========================
+  // Register 0x6B = Power Management Register
+  // Writing 0x00 wakes up the sensor from sleep mode
+  Wire.beginTransmission(MPU_ADDR);
+  Wire.write(0x6B);
+  Wire.write(0x00);
+  Wire.endTransmission(true);
+
+  Serial.println("MPU sensor initialized (raw mode)");
+  Serial.println("---------------------------------");
+}
+
+
+// ======================================================
+// LOOP FUNCTION
+// Runs continuously after setup()
+// Reads sensor data every 2 seconds
+// ======================================================
+void loop() {
+
+  // =========================
+  // READ TIME FROM RTC
+  // =========================
+  DateTime now = rtc.now();  // Get current date & time
+
+  Serial.println("Current Time:");
+  Serial.print("Time: ");
+  Serial.print(now.hour());
+  Serial.print(":");
+  Serial.print(now.minute());
+  Serial.print(":");
+  Serial.println(now.second());
+
+  // =========================
+  // READ RAW DATA FROM MPU
+  // =========================
+  // Register 0x3B is the starting address for acceleration data
+  Wire.beginTransmission(MPU_ADDR);
+  Wire.write(0x3B);
+  Wire.endTransmission(false);  // Restart I2C without releasing bus
+
+  // Request 14 bytes:
+  // 6 bytes Accel + 2 bytes Temp + 6 bytes Gyro = 14 bytes
+  Wire.requestFrom(MPU_ADDR, 14, true);
+
+  // Combine high byte and low byte to form 16-bit values
+  int16_t ax = Wire.read() << 8 | Wire.read();
+  int16_t ay = Wire.read() << 8 | Wire.read();
+  int16_t az = Wire.read() << 8 | Wire.read();
+
+  int16_t temp = Wire.read() << 8 | Wire.read();
+
+  int16_t gx = Wire.read() << 8 | Wire.read();
+  int16_t gy = Wire.read() << 8 | Wire.read();
+  int16_t gz = Wire.read() << 8 | Wire.read();
+
+  // =========================
+  // PRINT ACCELEROMETER DATA
+  // =========================
+  Serial.println("Accelerometer (Raw Values):");
+  Serial.print("AX: "); Serial.print(ax);
+  Serial.print("  AY: "); Serial.print(ay);
+  Serial.print("  AZ: "); Serial.println(az);
+
+  // =========================
+  // PRINT GYROSCOPE DATA
+  // =========================
+  Serial.println("Gyroscope (Raw Values):");
+  Serial.print("GX: "); Serial.print(gx);
+  Serial.print("  GY: "); Serial.print(gy);
+  Serial.print("  GZ: "); Serial.println(gz);
+
+  // Divider for readability
+  Serial.println("---------------------------------");
+
+  // Delay to avoid flooding the Serial Monitor
+  delay(2000);
+}
