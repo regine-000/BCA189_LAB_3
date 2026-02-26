@@ -1,0 +1,87 @@
+/*
+  I2C Scanner for ESP32
+
+  Purpose:
+  - Scans the I2C bus for connected devices
+  - Detects device addresses
+  - Prints detected addresses to the Serial Monitor
+
+  Hardware:
+  - ESP32
+  - Devices connected via I2C (SDA = GPIO21, SCL = GPIO22)
+
+  This is useful for verifying:
+  - DS3231 connection
+  - MPU6050 connection
+  - Any I2C module address detection
+*/
+
+#include <Wire.h>  // Library for I2C communication
+
+// ==========================
+// SETUP FUNCTION
+// Runs once when the ESP32 starts
+// ==========================
+void setup() {
+
+  // Initialize I2C communication
+  // GPIO21 = SDA
+  // GPIO22 = SCL
+  Wire.begin(21, 22);
+
+  // Initialize Serial Monitor at 115200 baud rate
+  Serial.begin(115200);
+
+  // Small delay to allow Serial to initialize properly
+  delay(2000);
+
+  // Print startup message
+  Serial.println("=================================");
+  Serial.println("      I2C SCANNER STARTED        ");
+  Serial.println("=================================");
+}
+
+// ==========================
+// LOOP FUNCTION
+// Runs repeatedly after setup()
+// ==========================
+void loop() {
+
+  byte error;     // Stores transmission error status
+  byte address;    // Stores current scanned I2C address
+  int deviceCount = 0;  // Counts detected devices
+
+  // Scan all possible I2C addresses (1 to 126)
+  for (address = 1; address < 127; address++) {
+
+    // Start I2C transmission to the current address
+    Wire.beginTransmission(address);
+
+    // End transmission and check if device responds
+    error = Wire.endTransmission();
+
+    // If error == 0, device responded successfully
+    if (error == 0) {
+
+      // Print detected device address
+      Serial.print("Device found at address: 0x");
+      Serial.println(address, HEX);
+
+      deviceCount++; // Increase detected device counter
+    }
+  }
+
+  // If no devices were detected
+  if (deviceCount == 0) {
+    Serial.println("No I2C devices detected.");
+  } 
+  else {
+    Serial.print("Scan complete. Total devices found: ");
+    Serial.println(deviceCount);
+  }
+
+  Serial.println("---------------------------------");
+
+  // Delay before scanning again (5 seconds)
+  delay(5000);
+}
